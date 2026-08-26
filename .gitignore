@@ -1,0 +1,134 @@
+# ─────────────────────────────────────────────────────────────
+# Agentflow_AI — root .gitignore
+# Monorepo: client/ (Next.js) + server/ (Express) + supabase/
+# NOTE: package-lock.json files are intentionally NOT ignored —
+# they are required for reproducible installs.
+# ─────────────────────────────────────────────────────────────
+
+# ── Dependencies ─────────────────────────────────────────────
+node_modules/
+.pnp
+.pnp.*
+.yarn/cache
+.yarn/install-state.gz
+jspm_packages/
+
+# ── Secrets & environment ────────────────────────────────────
+# Ignore every .env variant, but keep the committed templates.
+.env
+.env.*
+*.env
+!.env.example
+!.env.template
+!server/.env.example
+!client/.env.example
+
+# Credential files (Phase 5 OAuth: Gmail, Slack, Discord, Sheets)
+*.pem
+*.key
+*.p12
+*.pfx
+*.cert
+*.crt
+client_secret*.json
+service-account*.json
+service_account*.json
+credentials.json
+token.json
+tokens.json
+gcp-*.json
+.secrets/
+secrets/
+
+# ── Next.js (client/) ────────────────────────────────────────
+.next/
+out/
+next-env.d.ts
+.vercel
+
+# ── Build output ─────────────────────────────────────────────
+dist/
+build/
+.output/
+*.tsbuildinfo
+
+# ── Logs ─────────────────────────────────────────────────────
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+server/server.log
+
+# ── Runtime / process ────────────────────────────────────────
+pids/
+*.pid
+*.seed
+*.pid.lock
+
+# ── Testing & coverage ───────────────────────────────────────
+coverage/
+*.lcov
+.nyc_output/
+test-results/
+playwright-report/
+
+# ── Caches ───────────────────────────────────────────────────
+.cache/
+.parcel-cache/
+.eslintcache
+.stylelintcache
+.turbo/
+.rollup.cache/
+.swc/
+
+# ── Supabase local dev ───────────────────────────────────────
+# supabase/schema.sql IS committed — it is the source of truth.
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+
+# ── Editors & IDEs ───────────────────────────────────────────
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.example.json
+.idea/
+*.swp
+*.swo
+*.sublime-workspace
+*.sublime-project
+
+# ── OS cruft ─────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+Thumbs.db
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# ── Temp & scratch ───────────────────────────────────────────
+tmp/
+temp/
+*.tmp
+*.bak
+*.orig
+*~
+
+# ── Local tooling ────────────────────────────────────────────
+.npm-global/
+.npm/
+.node_repl_history
+
+# ── Local data / generated DB artifacts ──────────────────────
+data/
+uploads/
+storage/
+*.sqlite
+*.sqlite3
+*.db
+*.dump
