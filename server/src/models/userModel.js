@@ -1,5 +1,6 @@
 const { store, isSupabaseEnabled } = require('../config/db');
 const { randomUUID } = require('crypto');
+const { conflict } = require('../utils/httpError');
 
 const TABLE = 'users';
 
@@ -24,9 +25,7 @@ const userModel = {
         .single();
       if (error) {
         if (error.code === '23505') {
-          const conflict = new Error('Email already registered');
-          conflict.status = 409;
-          throw conflict;
+          throw conflict('Email already registered');
         }
         throw error;
       }
@@ -34,9 +33,7 @@ const userModel = {
     }
     const table = store.getTable(TABLE);
     if (table.some((u) => u.email === normalizedEmail)) {
-      const conflict = new Error('Email already registered');
-      conflict.status = 409;
-      throw conflict;
+      throw conflict('Email already registered');
     }
     const user = {
       id: randomUUID(),

@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const env = require('../config/env');
 const userModel = require('../models/userModel');
+const { conflict, unauthorized, notFound } = require('../utils/httpError');
 
 const BCRYPT_COST = 12;
 
@@ -14,9 +15,7 @@ const authService = {
   async register({ name, email, password }) {
     const existing = await userModel.findRawByEmail(email);
     if (existing) {
-      const err = new Error('Email already registered');
-      err.status = 409;
-      throw err;
+      throw conflict('Email already registered');
     }
     const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
     const user = await userModel.create({ name, email, passwordHash });
@@ -26,15 +25,13 @@ const authService = {
   async login({ email, password }) {
     const raw = await userModel.findRawByEmail(email);
     if (!raw) {
-      const err = new Error('Invalid email or password');
-      err.status = 401;
-      throw err;
+      // Same error for unknown email and wrong password — do not reveal
+      // which accounts exist.
+      throw unauthorized('Invalid email or password');
     }
     const valid = await bcrypt.compare(password, raw.password_hash);
     if (!valid) {
-      const err = new Error('Invalid email or password');
-      err.status = 401;
-      throw err;
+      throw unauthorized('Invalid email or password');
     }
     await userModel.updateLastLogin(raw.id);
     const user = await userModel.findById(raw.id);
@@ -44,9 +41,7 @@ const authService = {
   async me(userId) {
     const user = await userModel.findById(userId);
     if (!user) {
-      const err = new Error('User not found');
-      err.status = 404;
-      throw err;
+      throw notFound('User not found');
     }
     return user;
   },

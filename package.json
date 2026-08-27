@@ -1,0 +1,19 @@
+{
+  "name": "agentflow-ai",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Agentic AI automation platform — prompt to executable workflow, run by a chain of cooperating agents",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "start": "npm --prefix server start",
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "keys": "npm --prefix server run keys",
+    "smoke": "npm --prefix server run smoke",
+    "test": "npm --prefix server test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

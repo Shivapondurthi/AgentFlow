@@ -1,15 +1,14 @@
 const { Router } = require('express');
 const { body } = require('express-validator');
-const rateLimit = require('express-rate-limit');
 const authController = require('../controllers/authController');
 const { auth } = require('../middleware/auth');
 const validate = require('../middleware/validate');
+const { createLimiter } = require('../middleware/rateLimit');
 
-const authLimiter = rateLimit({
+const authLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   max: 50,
-  standardHeaders: true,
-  legacyHeaders: false,
+  message: 'Too many authentication attempts. Please try again in 15 minutes.',
 });
 
 const router = Router();

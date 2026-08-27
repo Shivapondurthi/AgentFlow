@@ -6,12 +6,11 @@ import api from '@/services/api';
 
 const DashboardPage = () => {
   const [health, setHealth] = useState(null);
+  const [stats, setStats] = useState({ totalWorkflows: 0, activeWorkflows: 0 });
 
   useEffect(() => {
-    api
-      .get('/health')
-      .then((res) => setHealth(res.data?.data ?? null))
-      .catch(() => setHealth(null));
+    api.get('/health').then((res) => setHealth(res.data?.data ?? null)).catch(() => setHealth(null));
+    api.get('/workflows/dashboard').then((res) => setStats(res.data?.data ?? { totalWorkflows: 0, activeWorkflows: 0 })).catch(() => {});
   }, []);
 
   return (
@@ -25,7 +24,7 @@ const DashboardPage = () => {
         <div className="mt-6 space-y-6">
           <MetricGrid
             metrics={[
-              { label: 'Active workflows', value: '—', hint: 'Phase 2' },
+              { label: 'Active workflows', value: `${stats.activeWorkflows} / ${stats.totalWorkflows}`, hint: 'Currently enabled' },
               { label: 'Executions (24h)', value: '—', hint: 'Phase 4' },
               { label: 'Success rate', value: '—', hint: 'Phase 4' },
               {
@@ -39,7 +38,7 @@ const DashboardPage = () => {
 
           <div className="card p-5">
             <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">Recent executions</h2>
-            <div className="mt-4 h-40 rounded-lg border border-dashed border-slate-200 p-4 text-center text-sm text-slate-400">
+            <div className="mt-4 h-40 rounded-lg border border-dashed border-slate-200 p-4 text-center text-sm text-slate-400 flex items-center justify-center">
               Live execution feed appears here once the execution engine is wired up.
             </div>
           </div>

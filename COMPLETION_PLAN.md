@@ -30,7 +30,7 @@ Verified by reading every file in `client/` and `server/` on 2026-08-26.
 | Repo scaffold | `client/` (Next 15 Pages Router, React 19, Tailwind 3, Zustand 4, Axios, `@xyflow/react` 12, `socket.io-client`, lucide-react) and `server/` (Express 4, `@supabase/supabase-js`, bcryptjs, jsonwebtoken, helmet, morgan, compression, cors, dotenv, express-validator, express-rate-limit) |
 | Server core | `app.js` with helmet, CORS pinned to `CLIENT_URL`, 2 MB JSON limit, compression, morgan, `GET /api/health` reporting `dataLayer`, a 404 handler and `errorHandler` |
 | Data layer | `config/db.js` — Supabase client when configured, in-memory `Map` store when not; `isSupabaseEnabled()` gate |
-| Auth vertical slice | Functionally complete: `authRoutes` (rate limit 50/15 min, express-validator rules), `authController`, `authService` (bcrypt cost 12, JWT sign), `userModel` (dual-mode repository), `middleware/auth.js` (incl. a working `requireRole`), `validate.js`, `asyncHandler`. **One gap:** it throws `err.status` without `err.code`, so errors surface as `REQUEST_ERROR` — see task 1.6 |
+| Auth vertical slice | Functionally complete: `authRoutes` (rate limit 50/15 min, express-validator rules), `authController`, `authService` (bcrypt cost 12, JWT sign), `userModel` (dual-mode repository), `middleware/auth.js` (incl. a working `requireRole`), `validate.js`, `asyncHandler`. Canonical error codes were retrofitted in Phase 0 (task 1.6, pulled forward) |
 | Socket scaffold | `config/socket.js` — JWT handshake auth, `user:<id>` rooms, `execution:subscribe` / `unsubscribe`, `emitAgentEvent`, `emitUserNotification`. Written but **not yet installable** (see blockers) |
 | Client foundation | `_app.js`, landing, login, register, stub dashboard, `AppShell` (5 nav items + notifications drawer shell), `ProtectedRoute`, `MetricGrid`, `api.js` (Axios + 401 auto-logout interceptor + `apiSuccess`/`apiFailure` helpers), `socket.js` service, persisted `authStore` |
 | Design tokens | `globals.css` defines `.card`, `.btn-primary`, `.btn-secondary`, `.input-field`, `.badge`; `tailwind.config.js` defines the `brand` palette. **Reuse these — do not invent new component styles.** |
@@ -141,7 +141,7 @@ The shape is already established in `app.js` and `errorHandler.js`, and the clie
 
 The middle group doubles as the recovery agent's failure taxonomy, so classification and HTTP surfacing share one vocabulary. `RATE_LIMIT` is spelled to match the spec's taxonomy exactly.
 
-**This list is currently aspirational, not implemented.** `errorHandler.js` defaults every non-500 to `REQUEST_ERROR`, and `authService.js` throws `err.status` without ever setting `err.code` — so today a duplicate-email registration returns `REQUEST_ERROR` rather than `CONFLICT`, and a failed login returns `REQUEST_ERROR` rather than `UNAUTHORIZED`. Task 1.6 retrofits the auth slice and makes `errorHandler` map status → code, before any new service copies the bad pattern.
+**Implemented in Phase 0.** `server/src/utils/httpError.js` provides a factory per code, `errorHandler` maps status → code with no `REQUEST_ERROR` default left anywhere, and `middleware/rateLimit.js` exists so `express-rate-limit` cannot answer 429 in plain text and bypass the envelope. Every code above is now reachable and smoke-tested. **Throw through the helpers; never hand-build an error object** — that is how the vocabulary stays closed.
 
 
 ### Node contract (the most important object in the system)
@@ -204,13 +204,17 @@ Each phase ends in something demonstrable, gets its own commit, and must satisfy
 | 0.2 | Confirm boot: `GET /api/health` → 200 | — |
 | 0.3 | Create the Supabase project, run `schema.sql` in the SQL editor, fill `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | `server/.env`, `supabase/schema.sql` |
 | 0.4 | Generate a 32-byte hex `CREDENTIAL_ENCRYPTION_KEY` and a strong `JWT_SECRET` | `server/.env` |
-| 0.5 | Root `package.json` with `concurrently` so one `npm run dev` starts both apps | `package.json` (new) |
+| 0.5 | Root `package.json` with a zero-dependency dev runner so one `npm run dev` starts both apps | `package.json` (new), `scripts/dev.js` (new) |
 | 0.6 | `README.md` quickstart: prerequisites, env setup, run, verify | `README.md` (new) |
 | 0.7 | Smoke script: health → register → login → me, asserting the envelope | `server/scripts/smoke.js` (new) |
 | 0.8 | Confirm `.gitignore` covers `node_modules`, `.env`, `server.log`; make the initial commit | `.gitignore` |
 | 0.9 | Schema hardening: add FKs + an index to `agent_memory`, an owner index to `integrations`, and a shared `set_updated_at` trigger for `users` / `workflows` / `integrations` (today `updated_at` never advances) | `supabase/schema.sql` |
 
-**Deps added:** `socket.io` (server), `concurrently` (root, dev).
+**Deps added:** `socket.io` (server). The root stays dependency-free — `scripts/dev.js` replaces `concurrently`, so a clone needs no root `npm install`.
+
+**Status — complete except where noted.** Delivered beyond the task list: `server/src/utils/httpError.js` plus an `errorHandler` rewrite (task 1.6 pulled forward, because the smoke test proved duplicate-email and bad-password both returned `REQUEST_ERROR` instead of `CONFLICT` / `UNAUTHORIZED`); `middleware/rateLimit.js`, because `express-rate-limit`'s default 429 is `text/plain` and silently broke the envelope the Axios layer parses; `config/socket.js` rewritten so a missing `socket.io` module degrades to no-op emitters instead of killing boot; `config/env.js` now loads `.env` by absolute path (cwd-relative loading gave the root and `server/` two different configs) and refuses to boot in production on a placeholder `JWT_SECRET`; `scripts/generate-keys.js`; `README.md`; `client/.env.example`; and FK/index/trigger hardening in `schema.sql` with an `ensure_fk` helper that retro-fits all eleven foreign keys by column rather than by constraint name. Smoke: **27/27 passing**.
+
+**Still open:** task 0.3 needs the Supabase project created by hand, so `dataLayer` currently reports `memory-fallback` and the restart-persistence criterion is unverified. Task 0.1's `npm install` has not run in this environment (blocked registry), so `socket.io` is declared but absent and real-time logs as disabled at boot — `npm run install:all` on a normal machine clears it. Task 0.8's commit is being handled outside this environment. `schema.sql` is statically verified but has never been executed against a live Postgres.
 
 **Exit criteria:** `npm run dev` starts both apps cleanly · `/api/health` reports `dataLayer: "supabase"` · register → login → dashboard works and **the account still exists after a server restart** · smoke script passes · one commit exists.
 
@@ -227,7 +231,7 @@ Each phase ends in something demonstrable, gets its own commit, and must satisfy
 | 1.3 | Thin placeholder pages for `/workflows`, `/executions`, `/integrations` so no nav link 404s | `client/src/pages/…` |
 | 1.4 | Role support in `ProtectedRoute` (`admin` \| `operator`), pairing with the `requireRole` already present server-side | `client/src/components/ProtectedRoute/index.js` |
 | 1.5 | Shared `EmptyState` and `Skeleton` components — every later page needs them | `client/src/components/…` (new) |
-| 1.6 | **Error-code retrofit (do before Phase 2 copies the pattern):** `errorHandler` maps status → canonical code instead of defaulting to `REQUEST_ERROR`; `authService` sets `err.code` (`CONFLICT`, `UNAUTHORIZED`, `NOT_FOUND`) | `server/src/middleware/errorHandler.js`, `server/src/services/authService.js` |
+| 1.6 | ~~Error-code retrofit~~ — **done in Phase 0.** `errorHandler` maps status → canonical code, `authService` throws through `httpError` helpers, and `middleware/rateLimit.js` keeps 429 inside the envelope | ✅ `server/src/utils/httpError.js`, `middleware/errorHandler.js`, `middleware/rateLimit.js`, `services/authService.js` |
 
 **Exit criteria:** all five sidebar links resolve · `/settings` shows real config health · duplicate registration returns `CONFLICT` and bad login returns `UNAUTHORIZED` · no console errors · never logs or returns a secret value.
 
@@ -407,7 +411,7 @@ Phase 2 is the true gate: generation has nowhere to save without it, and orchest
 | Credential leakage into logs | Critical | Encrypt at rest, log provider + operation only, grep audit in 7.4 |
 | Execution history mutates when a workflow is edited | Medium — audit trail worthless | `workflow_snapshot` written once at run start, never updated |
 | `agent_memory` gets created but never used | Medium — a required table stays dead and nodes can't consume upstream output | Task 4.9 wires it explicitly and Phase 4's exit criteria test for rows |
-| Error codes stay as `REQUEST_ERROR` because the auth slice "already works" | Medium — the client can never branch on a code | Task 1.6 fixes it before Phase 2 copies the pattern |
+| Error codes stay as `REQUEST_ERROR` because the auth slice "already works" | Medium — the client can never branch on a code | ✅ Closed in Phase 0 via `httpError.js` + `errorHandler` map, smoke-tested |
 | Scope creep into a real n8n | High — nothing ships | Exit criteria are the definition of done; extras go in a backlog, not a phase |
 
 ---
